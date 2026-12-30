@@ -64,10 +64,27 @@ function borrow(bookId = '', readerId = '') {
   return { code: 0, lines: [`Đã tạo phiếu ${code}: ${book.code} cho ${reader.code}, hạn trả ${formatDate(due)}`] };
 }
 
+function returnBook(id = '') {
+  if (!id.trim()) return error('Cách dùng: node src/app.js return <mã phiếu>');
+  const loans = readData('loans');
+  const loan = lookup(loans, id);
+  if (!loan) return error(`Không có phiếu ${id.trim()}`);
+  if (loan.return_date) {
+    return error(`Phiếu ${loan.code} đã trả ngày ${formatDate(loan.return_date)}`);
+  }
+
+  loan.return_date = today();
+  const late = daysBetween(loan.due_date, loan.return_date);
+  const suffix = late > 0 ? ` (trễ ${late} ngày)` : '';
+  writeData('loans', loans);
+  return { code: 0, lines: [`Đã trả phiếu ${loan.code}: ${loan.book} của ${loan.reader}${suffix}`] };
+}
+
 function run([command, ...args]) {
   switch (command) {
     case 'books': return listBooks(readData('books'));
     case 'borrow': return borrow(...args);
+    case 'return': return returnBook(...args);
     default: return { code: 1, errors: USAGE };
   }
 }
