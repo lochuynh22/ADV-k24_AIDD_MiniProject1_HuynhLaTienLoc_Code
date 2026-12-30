@@ -24,9 +24,50 @@ function listBooks(books) {
   return { code: 0, lines };
 }
 
+function error(message) {
+  return { code: 1, errors: [message] };
+}
+
+function lookup(items, input) {
+  const code = input.trim().toUpperCase();
+  return items.find(item => item.code === code);
+}
+
+function borrow(bookId = '', readerId = '') {
+  if (!bookId.trim() || !readerId.trim()) {
+    return error('Cách dùng: node src/app.js borrow <mã sách> <mã bạn đọc>');
+  }
+  const book = lookup(readData('books'), bookId);
+  if (!book) return error(`Không có sách ${bookId.trim()}`);
+  const reader = lookup(readData('readers'), readerId);
+  if (!reader) return error(`Không có bạn đọc ${readerId.trim()}`);
+
+  const loans = readData('loans');
+  const date = today();
+  const active = loans.filter(l => l.reader === reader.code && l.return_date === null);
+  if (active.some(l => l.due_date < date)) {
+    return error(`${reader.code} có sách quá hạn, cần trả trước khi mượn`);
+  }
+  if (active.length >= 3) {
+    return error(`${reader.code} đang mượn 3 cuốn, không mượn thêm được`);
+  }
+  if (available(book, loans) <= 0) return error(`Sách ${book.code} đã hết bản`);
+
+  const maxId = loans.reduce((max, l) => Math.max(max, Number(l.code.slice(2))), 0);
+  const code = 'PM' + String(maxId + 1).padStart(3, '0');
+  const due = addDays(date, 14);
+  loans.push({
+    code, book: book.code, reader: reader.code,
+    borrow_date: date, due_date: due, return_date: null,
+  });
+  writeData('loans', loans);
+  return { code: 0, lines: [`Đã tạo phiếu ${code}: ${book.code} cho ${reader.code}, hạn trả ${formatDate(due)}`] };
+}
+
 function run([command, ...args]) {
   switch (command) {
     case 'books': return listBooks(readData('books'));
+    case 'borrow': return borrow(...args);
     default: return { code: 1, errors: USAGE };
   }
 }
