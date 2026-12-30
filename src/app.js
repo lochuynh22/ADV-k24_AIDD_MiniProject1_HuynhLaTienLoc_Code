@@ -80,11 +80,21 @@ function returnBook(id = '') {
   return { code: 0, lines: [`Đã trả phiếu ${loan.code}: ${loan.book} của ${loan.reader}${suffix}`] };
 }
 
+function overdue() {
+  const date = today();
+  const lines = readData('loans')
+    .filter(l => l.return_date === null && l.due_date < date)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.code.localeCompare(b.code))
+    .map(l => `${l.code} | ${l.book} | ${l.reader} | hạn ${formatDate(l.due_date)} | trễ ${daysBetween(l.due_date, date)} ngày`);
+  return { code: 0, lines: lines.length ? lines : ['Không có phiếu quá hạn'] };
+}
+
 function run([command, ...args]) {
   switch (command) {
     case 'books': return listBooks(readData('books'));
     case 'borrow': return borrow(...args);
     case 'return': return returnBook(...args);
+    case 'overdue': return overdue();
     default: return { code: 1, errors: USAGE };
   }
 }
