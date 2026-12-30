@@ -6,6 +6,7 @@ const USAGE = [
   '  node src/app.js borrow <mã sách> <mã bạn đọc>   tạo phiếu mượn, hạn trả sau 14 ngày',
   '  node src/app.js return <mã phiếu>               trả sách',
   '  node src/app.js overdue                         phiếu quá hạn chưa trả',
+  '  node src/app.js search <từ khóa>                tìm theo tên sách hoặc tác giả',
 ];
 
 const { readData, writeData } = require('./store');
@@ -89,12 +90,27 @@ function overdue() {
   return { code: 0, lines: lines.length ? lines : ['Không có phiếu quá hạn'] };
 }
 
+function normalize(text) {
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/đ/g, 'd').trim().replace(/\s+/g, ' ');
+}
+
+function search(args) {
+  const query = normalize(args.join(' '));
+  if (!query) return error('Cách dùng: node src/app.js search <từ khóa>');
+  const matches = readData('books').filter(book =>
+    normalize(book.name).includes(query) || normalize(book.author).includes(query)
+  );
+  return matches.length ? listBooks(matches) : { code: 0, lines: ['Không tìm thấy sách'] };
+}
+
 function run([command, ...args]) {
   switch (command) {
     case 'books': return listBooks(readData('books'));
     case 'borrow': return borrow(...args);
     case 'return': return returnBook(...args);
     case 'overdue': return overdue();
+    case 'search': return search(args);
     default: return { code: 1, errors: USAGE };
   }
 }
